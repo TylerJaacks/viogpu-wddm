@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- viogpu7.sys: the Windows 7 WDDM 1.1 kernel-mode display miniport driver. -->
+<Project DefaultTargets="Build" ToolsVersion="16.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Win7 Release|x64">
+      <Configuration>Win7 Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Win7 Debug|x64">
+      <Configuration>Win7 Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{4A97D545-69B5-4577-843B-52C31558A454}</ProjectGuid>
+    <TemplateGuid>{dd38f7fc-d7bd-488b-9242-7d8754cde80d}</TemplateGuid>
+    <RootNamespace>viogpu7</RootNamespace>
+    <Configuration Condition="'$(Configuration)' == ''">Win7 Release</Configuration>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+  </PropertyGroup>
+  <Import Project="$(MSBuildProjectDirectory)\viogpu7.globals.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <Import Project="$(MSBuildProjectDirectory)\viogpu7.props" />
+  <PropertyGroup Label="Configuration">
+    <PlatformToolset>WindowsKernelModeDriver10.0</PlatformToolset>
+    <ConfigurationType>Driver</ConfigurationType>
+    <DriverType>WDM</DriverType>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <TargetName>viogpu7</TargetName>
+    <OutDir>$(MSBuildProjectDirectory)\obj$(Viogpu7Flavor)_win7_amd64\</OutDir>
+    <IntDir>$(MSBuildProjectDirectory)\obj$(Viogpu7Flavor)_win7_amd64\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory)\..\common;$(MSBuildProjectDirectory)\..\shared;$(MSBuildProjectDirectory)\..\VirtIO;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!-- DXGKDDI_INTERFACE_VERSION_WIN7: the WDDM 1.1 DDI.
+           NT_INLINE_*: inline KeGetCurrentIrql/KeRaiseIrql/KeLowerIrql, which
+           newer WDK headers otherwise import from ntoskrnl and Windows 7 x64
+           does not export. -->
+      <PreprocessorDefinitions>DXGKDDI_INTERFACE_VERSION=0x2005;VIOGPU_WIN7=1;NT_INLINE_IRQL=1;NT_INLINE_GET_CURRENT_IRQL=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- NonPagedPoolNx remapping and WPP opt-out; see the header. -->
+      <ForcedIncludeFiles>$(MSBuildProjectDirectory)\win7compat.h</ForcedIncludeFiles>
+      <ExceptionHandling>false</ExceptionHandling>
+      <RuntimeTypeInfo>false</RuntimeTypeInfo>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>$(KernelBufferOverflowLib);$(DDK_LIB_PATH)ntoskrnl.lib;$(DDK_LIB_PATH)hal.lib;$(DDK_LIB_PATH)displib.lib</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="driver.cpp" />
+    <ClCompile Include="viogpu7.cpp" />
+    <ClCompile Include="viogpu7_ddi.cpp" />
+    <ClCompile Include="viogpu7_engine.cpp" />
+    <ClCompile Include="viogpu7_gl.cpp" />
+    <ClCompile Include="viogpu7_virgl.cpp" />
+    <ClCompile Include="..\common\baseobj.cpp" />
+    <ClCompile Include="..\common\bitops.cpp" />
+    <ClCompile Include="..\common\edid.cpp" />
+    <ClCompile Include="..\common\viogpu_idr.cpp" />
+    <ClCompile Include="..\common\viogpu_pci.cpp" />
+    <ClCompile Include="..\common\viogpu_pnp_fixup.cpp" />
+    <ClCompile Include="..\common\viogpu_queue.cpp" />
+    <!-- VirtioLib, compiled for the Windows 7 target rather than linked from
+         VirtIO\VirtioLib.vcxproj, which only has Win10/Win11 configurations. -->
+    <ClCompile Include="..\VirtIO\VirtIOPCICommon.c;..\VirtIO\VirtIOPCILegacy.c;..\VirtIO\VirtIOPCIModern.c;..\VirtIO\VirtIORing.c;..\VirtIO\VirtIORing-Packed.c">
+      <ForcedIncludeFiles></ForcedIncludeFiles>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="driver.h" />
+    <ClInclude Include="trace.h" />
+    <ClInclude Include="viogpu7.h" />
+    <ClInclude Include="viogpu7_wddm.h" />
+    <ClInclude Include="viogpu7_gl.h" />
+    <ClInclude Include="viogpu7_virgl.h" />
+    <ClInclude Include="viogpu7_version.h" />
+    <ClInclude Include="win7compat.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="viogpu7.rc" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="16.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Win7 Release|x64">
+      <Configuration>Win7 Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Win7 Debug|x64">
+      <Configuration>Win7 Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{F92837C4-FEB9-477A-AFF0-85FEA2DA02FD}</ProjectGuid>
+    <TemplateGuid>{dd38f7fc-d7bd-488b-9242-7d8754cde80d}</TemplateGuid>
+    <RootNamespace>viogpuxpdd</RootNamespace>
+    <Configuration Condition="'$(Configuration)' == ''">Win7 Release</Configuration>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+  </PropertyGroup>
+  <Import Project="$(MSBuildProjectDirectory)\..\viogpuxp.globals.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <Import Project="$(MSBuildProjectDirectory)\..\viogpuxp.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <!-- A GDI display driver: a kernel-mode image that win32k loads, entered
+         at DrvEnableDriver and importing only from win32k.sys. -->
+    <TargetName>viogpuxpdd</TargetName>
+    <TargetExt>.dll</TargetExt>
+    <OutDir>$(MSBuildProjectDirectory)\obj$(ViogpuXpFlavor)_win7_amd64\</OutDir>
+    <IntDir>$(MSBuildProjectDirectory)\obj$(ViogpuXpFlavor)_win7_amd64\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!-- No /GS: a display driver cannot link BufferOverflowK.lib (it may
+           only import from win32k), so nothing would seed the cookie. -->
+      <BufferSecurityCheck>false</BufferSecurityCheck>
+    </ClCompile>
+    <Link>
+      <EntryPointSymbol>DrvEnableDriver</EntryPointSymbol>
+      <AdditionalDependencies>$(DDK_LIB_PATH)win32k.lib;$(DDK_LIB_PATH)libcntpr.lib</AdditionalDependencies>
+      <IgnoreAllDefaultLibraries>true</IgnoreAllDefaultLibraries>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="enable.c" />
+    <ClCompile Include="draw.c" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="driver.h" />
+    <ClInclude Include="..\include\viogpuxp_shared.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="viogpuxpdd.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Build order only: packaging below needs viogpuxp.sys. -->
+    <ProjectReference Include="..\miniport\viogpuxp.vcxproj">
+      <Project>{28CDD0DA-F8E0-4A84-AEF8-A235368A6D25}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+
+  <!-- Assemble Install\Win7\amd64: both images, the INF and its catalog. -->
+  <Target Name="ViogpuXpPackage" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <ViogpuXpMiniportDir>$(MSBuildProjectDirectory)\..\miniport\obj$(ViogpuXpFlavor)_win7_amd64\</ViogpuXpMiniportDir>
+      <ViogpuXpInf2Cat>$(WindowsSdkDir)bin\$(TargetPlatformVersion)\x86\Inf2Cat.exe</ViogpuXpInf2Cat>
+    </PropertyGroup>
+    <ItemGroup>
+      <ViogpuXpPackageFile Include="$(ViogpuXpMiniportDir)viogpuxp.sys;$(ViogpuXpMiniportDir)viogpuxp.pdb" />
+      <ViogpuXpPackageFile Include="$(OutDir)viogpuxpdd.dll;$(OutDir)viogpuxpdd.pdb" />
+      <ViogpuXpPackageFile Include="$(MSBuildProjectDirectory)\..\viogpuxp.inf" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(ViogpuXpMiniportDir)viogpuxp.sys')" Text="viogpuxp.sys was not built ($(ViogpuXpMiniportDir))" />
+    <MakeDir Directories="$(ViogpuXpInstallDir)" />
+    <Copy SourceFiles="@(ViogpuXpPackageFile)" DestinationFolder="$(ViogpuXpInstallDir)" Condition="Exists('%(FullPath)')" />
+    <Exec Condition="Exists('$(ViogpuXpInf2Cat)')"
+          Command="&quot;$(ViogpuXpInf2Cat)&quot; /driver:&quot;$(ViogpuXpInstallDir.TrimEnd('\'))&quot; /os:7_X64 /uselocaltime" />
+    <Warning Condition="!Exists('$(ViogpuXpInf2Cat)')" Text="Inf2Cat.exe not found at $(ViogpuXpInf2Cat); viogpuxp.cat was not generated." />
+    <Message Importance="high" Text="viogpuxp package: $(ViogpuXpInstallDir)" />
+  </Target>
+</Project>

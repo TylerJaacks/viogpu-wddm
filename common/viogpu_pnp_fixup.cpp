@@ -27,7 +27,7 @@
 
 #include "helper.h"
 #include "viogpu_pnp_fixup.h"
-#if !DBG
+#if !DBG && !defined(VIOGPU_NO_WPP)
 #include "viogpu_pnp_fixup.tmh"
 #endif
 

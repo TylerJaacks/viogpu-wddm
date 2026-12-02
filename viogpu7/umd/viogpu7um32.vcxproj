@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  viogpu7um32.dll: the 32-bit build of viogpu7um.dll, for 32-bit
+  applications on x64 Windows 7 (WOW64). viogpu7um.vcxproj packages it;
+  viogpu7.sln builds it as part of its x64 configurations.
+-->
+<Project DefaultTargets="Build" ToolsVersion="16.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Win7 Release|Win32">
+      <Configuration>Win7 Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Win7 Debug|Win32">
+      <Configuration>Win7 Debug</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{9559E3DC-4F46-4E20-8BE1-D6E077EDD7F7}</ProjectGuid>
+    <RootNamespace>viogpu7um32</RootNamespace>
+    <Configuration Condition="'$(Configuration)' == ''">Win7 Release</Configuration>
+    <Platform Condition="'$(Platform)' == ''">Win32</Platform>
+  </PropertyGroup>
+  <Import Project="$(MSBuildProjectDirectory)\..\viogpu7.globals.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <Import Project="$(MSBuildProjectDirectory)\..\viogpu7.props" />
+  <PropertyGroup Label="Configuration">
+    <PlatformToolset>WindowsApplicationForDrivers10.0</PlatformToolset>
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <CharacterSet>NotSet</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <TargetName>viogpu7um32</TargetName>
+    <OutDir>$(MSBuildProjectDirectory)\obj$(Viogpu7Flavor)_win7_x86\</OutDir>
+    <IntDir>$(MSBuildProjectDirectory)\obj$(Viogpu7Flavor)_win7_x86\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PreprocessorDefinitions>_WIN32_WINNT=0x0601;WINVER=0x0601;NTDDI_VERSION=0x06010000;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <BufferSecurityCheck>false</BufferSecurityCheck>
+      <AdditionalOptions>/Gs1000000 %(AdditionalOptions)</AdditionalOptions>
+      <OmitDefaultLibName>true</OmitDefaultLibName>
+      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
+      <SDLCheck>false</SDLCheck>
+      <EnableEnhancedInstructionSet>StreamingSIMDExtensions2</EnableEnhancedInstructionSet>
+      <!-- V7_DEBUG=1 adds verbose logging through the kernel driver -->
+      <PreprocessorDefinitions Condition="$(Configuration.EndsWith('Debug'))">V7_DEBUG=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <EntryPointSymbol>DllMain</EntryPointSymbol>
+      <IgnoreAllDefaultLibraries>true</IgnoreAllDefaultLibraries>
+      <AdditionalDependencies>kernel32.lib</AdditionalDependencies>
+      <SubSystem>Windows</SubSystem>
+      <MinimumRequiredVersion>6.01</MinimumRequiredVersion>
+      <StackReserveSize>0x100000</StackReserveSize>
+      <StackCommitSize>0x10000</StackCommitSize>
+      <ModuleDefinitionFile>$(MSBuildProjectDirectory)\viogpu7um.def</ModuleDefinitionFile>
+      <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="v7um_draw.c" />
+    <ClCompile Include="v7um_ffp.c" />
+    <ClCompile Include="v7um_fmt.c" />
+    <ClCompile Include="v7um_main.c" />
+    <ClCompile Include="v7um_rt.c" />
+    <ClCompile Include="v7um_shader.c" />
+    <ClCompile Include="v7um_vg.c" />
+    <ClCompile Include="v7um_video.c" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="v7um.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="viogpu7um.rc">
+      <PreprocessorDefinitions>V7_UMD32=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ResourceCompile>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+
+</Project>

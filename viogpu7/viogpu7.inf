@@ -1,0 +1,105 @@
+;/*++
+;
+; viogpu7.inf
+;
+; VirtIO GPU WDDM 1.1 display driver for Windows 7 x64: the kernel-mode
+; driver (viogpu7.sys) and a software Direct3D 9 user-mode driver
+; (viogpu7um.dll), enough for the Desktop Window Manager (Aero).
+;
+; DWM also needs, per user, HKCU\Software\Microsoft\Windows\DWM
+; CompositionPolicy = 2 (enable-aero.cmd in this package); see the README.
+;
+;--*/
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = Display
+ClassGUID   = {4d36e968-e325-11ce-bfc1-08002be10318}
+Provider    = %VENDOR%
+DriverVer   = 11/30/2026, 61.2.0.0
+CatalogFile = viogpu7.cat
+
+[DestinationDirs]
+DefaultDestDir = 12
+ViogpuW7.Kmd   = 12
+ViogpuW7.Umd   = 11
+ViogpuW7.Wow   = 10,SysWOW64
+
+[SourceDisksNames]
+1 = %DiskId%,,,""
+
+[SourceDisksFiles]
+viogpu7.sys = 1
+viogpu7um.dll = 1
+viogpu7um32.dll = 1
+
+[Manufacturer]
+%VENDOR% = ViogpuW7, NTamd64.6.1
+
+[ViogpuW7.NTamd64.6.1]
+%ViogpuW7.DeviceDesc% = ViogpuW7_Inst, PCI\VEN_1AF4&DEV_1050&SUBSYS_11001AF4&REV_01
+%ViogpuW7.DeviceDesc% = ViogpuW7_Inst, PCI\VEN_1AF4&DEV_1050
+
+[ViogpuW7_Inst]
+FeatureScore = F8
+CopyFiles    = ViogpuW7.Kmd, ViogpuW7.Umd, ViogpuW7.Wow
+AddReg       = ViogpuW7_DeviceSettings
+
+[ViogpuW7_Inst.Services]
+AddService = viogpu7, 0x00000002, ViogpuW7_Service_Inst, ViogpuW7_EventLog_Inst
+
+[ViogpuW7_Inst.HW]
+AddReg = ViogpuW7_PCI_MSI
+
+[ViogpuW7.Kmd]
+viogpu7.sys
+
+[ViogpuW7.Umd]
+viogpu7um.dll
+
+; the 32-bit build, for 32-bit applications on x64 (WOW64)
+[ViogpuW7.Wow]
+viogpu7um32.dll
+
+[ViogpuW7_Service_Inst]
+ServiceType    = 1
+StartType      = 3
+ErrorControl   = 0
+LoadOrderGroup = Video
+ServiceBinary  = %12%\viogpu7.sys
+
+[ViogpuW7_EventLog_Inst]
+AddReg = ViogpuW7_EventLog_AddReg
+
+[ViogpuW7_EventLog_AddReg]
+HKR,,EventMessageFile,0x00020000,"%SystemRoot%\System32\IoLogMsg.dll;%SystemRoot%\System32\drivers\viogpu7.sys"
+HKR,,TypesSupported,0x00010001,7
+
+[ViogpuW7_DeviceSettings]
+HKR,, HWCursor,       %REG_DWORD%, 1
+HKR,, FlexResolution, %REG_DWORD%, 1
+; The Direct3D 9 user-mode driver: a software renderer, enough for the
+; Desktop Window Manager (Aero) through Direct3D 10.1 feature level 9.
+HKR,, InstalledDisplayDrivers, %REG_MULTI_SZ%, viogpu7um
+HKR,, UserModeDriverName,      %REG_MULTI_SZ%, viogpu7um.dll
+HKR,, UserModeDriverNameWow,   %REG_MULTI_SZ%, viogpu7um32.dll
+HKR,, VgaCompatible,           %REG_DWORD%, 0
+; The memory size Windows reports for the adapter. DWM reads it to pick its
+; graphics tier: under 30 MB it will not compose at all, and Aero glass needs
+; 120 MB. Surfaces live in guest RAM through the aperture (256 MB).
+HKR,, HardwareInformation.MemorySize, %REG_DWORD%, 0x10000000
+
+; Line-based interrupts: the DPC handles every queue, and Windows 7's
+; dxgkrnl reports a single message number.
+[ViogpuW7_PCI_MSI]
+HKR, "Interrupt Management",, 0x00000010
+HKR, "Interrupt Management\MessageSignaledInterruptProperties",, 0x00000010
+HKR, "Interrupt Management\MessageSignaledInterruptProperties", MSISupported, 0x00010001, 0
+
+[Strings]
+VENDOR              = "Red Hat, Inc."
+DiskId              = "VirtIO GPU Installation Disk"
+ViogpuW7.DeviceDesc = "Red Hat VirtIO GPU (Windows 7 WDDM)"
+
+REG_MULTI_SZ = 0x00010000
+REG_DWORD    = 0x00010001

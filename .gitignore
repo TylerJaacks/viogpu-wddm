@@ -38,3 +38,5 @@ codeql_db
 *.sarif
 *CodeAnalysis.log
 vc.nativecodeanalysis.all.xml
+# Local scratch: SDK packages, VM disks, ISOs, build output (tools/win7)
+temp/

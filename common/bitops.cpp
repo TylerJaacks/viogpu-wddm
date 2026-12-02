@@ -1,7 +1,7 @@
 #include "bitops.h"
 #include "viogpu.h"
 
-#if !DBG
+#if !DBG && !defined(VIOGPU_NO_WPP)
 #include "bitops.tmh"
 #endif
 

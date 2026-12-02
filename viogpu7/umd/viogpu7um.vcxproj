@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  viogpu7um.dll: the Direct3D 9 user-mode display driver (a software
+  renderer), and the packaging of Install\Win7\amd64.
+
+  It links only kernel32 and no C runtime: v7um_rt.c supplies memset,
+  memcpy, the math and the printf the driver uses. Hence no /GS (nothing
+  seeds the cookie) and no stack probes (no __chkstk).
+-->
+<Project DefaultTargets="Build" ToolsVersion="16.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Win7 Release|x64">
+      <Configuration>Win7 Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Win7 Debug|x64">
+      <Configuration>Win7 Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{32D1D407-D37F-412F-B893-6C0D291E918F}</ProjectGuid>
+    <RootNamespace>viogpu7um</RootNamespace>
+    <Configuration Condition="'$(Configuration)' == ''">Win7 Release</Configuration>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+  </PropertyGroup>
+  <Import Project="$(MSBuildProjectDirectory)\..\viogpu7.globals.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <Import Project="$(MSBuildProjectDirectory)\..\viogpu7.props" />
+  <PropertyGroup Label="Configuration">
+    <PlatformToolset>WindowsApplicationForDrivers10.0</PlatformToolset>
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <CharacterSet>NotSet</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <TargetName>viogpu7um</TargetName>
+    <OutDir>$(MSBuildProjectDirectory)\obj$(Viogpu7Flavor)_win7_amd64\</OutDir>
+    <IntDir>$(MSBuildProjectDirectory)\obj$(Viogpu7Flavor)_win7_amd64\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PreprocessorDefinitions>_WIN32_WINNT=0x0601;WINVER=0x0601;NTDDI_VERSION=0x06010000;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <BufferSecurityCheck>false</BufferSecurityCheck>
+      <AdditionalOptions>/Gs1000000 %(AdditionalOptions)</AdditionalOptions>
+      <OmitDefaultLibName>true</OmitDefaultLibName>
+      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
+      <SDLCheck>false</SDLCheck>
+      <!-- V7_DEBUG=1 adds verbose logging through the kernel driver -->
+      <PreprocessorDefinitions Condition="$(Configuration.EndsWith('Debug'))">V7_DEBUG=1;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <Link>
+      <EntryPointSymbol>DllMain</EntryPointSymbol>
+      <IgnoreAllDefaultLibraries>true</IgnoreAllDefaultLibraries>
+      <AdditionalDependencies>kernel32.lib</AdditionalDependencies>
+      <SubSystem>Windows</SubSystem>
+      <MinimumRequiredVersion>6.01</MinimumRequiredVersion>
+      <StackReserveSize>0x100000</StackReserveSize>
+      <StackCommitSize>0x10000</StackCommitSize>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="v7um_draw.c" />
+    <ClCompile Include="v7um_ffp.c" />
+    <ClCompile Include="v7um_fmt.c" />
+    <ClCompile Include="v7um_main.c" />
+    <ClCompile Include="v7um_rt.c" />
+    <ClCompile Include="v7um_shader.c" />
+    <ClCompile Include="v7um_vg.c" />
+    <ClCompile Include="v7um_video.c" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="v7um.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="viogpu7um.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Build order only: packaging below needs viogpu7.sys and viogpu7um32.dll. -->
+    <ProjectReference Include="viogpu7um32.vcxproj">
+      <Project>{9559E3DC-4F46-4E20-8BE1-D6E077EDD7F7}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+    <ProjectReference Include="..\viogpu7.vcxproj">
+      <Project>{4A97D545-69B5-4577-843B-52C31558A454}</Project>
+      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+      <LinkLibraryDependencies>false</LinkLibraryDependencies>
+    </ProjectReference>
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+
+  <!-- Assemble Install\Win7\amd64: both images, the INF, its catalog and enable-aero.cmd. -->
+  <Target Name="Viogpu7Package" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <Viogpu7KmdDir>$(MSBuildProjectDirectory)\..\obj$(Viogpu7Flavor)_win7_amd64\</Viogpu7KmdDir>
+      <Viogpu7Inf2Cat>$(WindowsSdkDir)bin$(TargetPlatformVersion)\x86\Inf2Cat.exe</Viogpu7Inf2Cat>
+    </PropertyGroup>
+    <ItemGroup>
+      <Viogpu7PackageFile Include="$(Viogpu7KmdDir)viogpu7.sys;$(Viogpu7KmdDir)viogpu7.pdb" />
+      <Viogpu7PackageFile Include="$(OutDir)viogpu7um.dll;$(OutDir)viogpu7um.pdb" />
+      <Viogpu7PackageFile Include="$(MSBuildProjectDirectory)\obj$(Viogpu7Flavor)_win7_x86\viogpu7um32.dll;$(MSBuildProjectDirectory)\obj$(Viogpu7Flavor)_win7_x86\viogpu7um32.pdb" />
+      <Viogpu7PackageFile Include="$(MSBuildProjectDirectory)\..\viogpu7.inf;$(MSBuildProjectDirectory)\..\enable-aero.cmd" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(Viogpu7KmdDir)viogpu7.sys')" Text="viogpu7.sys was not built ($(Viogpu7KmdDir))" />
+    <MakeDir Directories="$(Viogpu7InstallDir)" />
+    <Copy SourceFiles="@(Viogpu7PackageFile)" DestinationFolder="$(Viogpu7InstallDir)" Condition="Exists('%(FullPath)')" />
+    <Exec Condition="Exists('$(Viogpu7Inf2Cat)')"
+          Command="&quot;$(Viogpu7Inf2Cat)&quot; /driver:&quot;$(Viogpu7InstallDir.TrimEnd('\'))&quot; /os:7_X64 /uselocaltime" />
+    <Warning Condition="!Exists('$(Viogpu7Inf2Cat)')" Text="Inf2Cat.exe not found at $(Viogpu7Inf2Cat); viogpu7.cat was not generated." />
+    <Message Importance="high" Text="viogpu7 package: $(Viogpu7InstallDir)" />
+  </Target>
+</Project>

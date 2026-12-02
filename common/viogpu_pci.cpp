@@ -23,8 +23,10 @@
  *
  **********************************************************************/
 #include "viogpu.h"
+#ifndef VIOGPU_WIN7
 #include "..\viogpudo\viogpudo.h"
-#if !DBG
+#endif
+#if !DBG && !defined(VIOGPU_NO_WPP)
 #include "viogpu_pci.tmh"
 #endif
 

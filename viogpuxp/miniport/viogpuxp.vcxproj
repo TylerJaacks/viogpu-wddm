@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="16.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Win7 Release|x64">
+      <Configuration>Win7 Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Win7 Debug|x64">
+      <Configuration>Win7 Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{28CDD0DA-F8E0-4A84-AEF8-A235368A6D25}</ProjectGuid>
+    <TemplateGuid>{dd38f7fc-d7bd-488b-9242-7d8754cde80d}</TemplateGuid>
+    <RootNamespace>viogpuxp</RootNamespace>
+    <Configuration Condition="'$(Configuration)' == ''">Win7 Release</Configuration>
+    <Platform Condition="'$(Platform)' == ''">x64</Platform>
+  </PropertyGroup>
+  <Import Project="$(MSBuildProjectDirectory)\..\viogpuxp.globals.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <Import Project="$(MSBuildProjectDirectory)\..\viogpuxp.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <TargetName>viogpuxp</TargetName>
+    <OutDir>$(MSBuildProjectDirectory)\obj$(ViogpuXpFlavor)_win7_amd64\</OutDir>
+    <IntDir>$(MSBuildProjectDirectory)\obj$(ViogpuXpFlavor)_win7_amd64\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(MSBuildProjectDirectory)\..\..\VirtIO;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <AdditionalDependencies>$(KernelBufferOverflowLib);$(DDK_LIB_PATH)ntoskrnl.lib;$(DDK_LIB_PATH)hal.lib;$(DDK_LIB_PATH)videoprt.lib</AdditionalDependencies>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="miniport.c" />
+    <ClCompile Include="vgpu_hw.c" />
+    <!-- VirtioLib, compiled for the Windows 7 target rather than linked from
+         VirtIO\VirtioLib.vcxproj, which only has Win10/Win11 configurations. -->
+    <ClCompile Include="..\..\VirtIO\VirtIOPCICommon.c" />
+    <ClCompile Include="..\..\VirtIO\VirtIOPCILegacy.c" />
+    <ClCompile Include="..\..\VirtIO\VirtIOPCIModern.c" />
+    <ClCompile Include="..\..\VirtIO\VirtIORing.c" />
+    <ClCompile Include="..\..\VirtIO\VirtIORing-Packed.c" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="vgpu_hw.h" />
+    <ClInclude Include="vgpu_proto.h" />
+    <ClInclude Include="..\include\viogpuxp_shared.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="viogpuxp.rc" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

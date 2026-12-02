@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Configuration shared by the Windows 7 WDDM projects. Import after
+  Microsoft.Cpp.Default.props. See viogpu7.globals.props for the WDK.
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Label="Configuration">
+    <TargetVersion>Windows7</TargetVersion>
+    <DriverTargetPlatform>Desktop</DriverTargetPlatform>
+    <UseDebugLibraries Condition="$(Configuration.EndsWith('Debug'))">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="!$(Configuration.EndsWith('Debug'))">false</UseDebugLibraries>
+    <SpectreMitigation>false</SpectreMitigation>
+    <SignMode>Off</SignMode>
+    <ApiValidator_Enable>false</ApiValidator_Enable>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <WarningLevel>Level3</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <!-- Windows 7 has no CFG or CET -->
+      <ControlFlowGuard>false</ControlFlowGuard>
+    </ClCompile>
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Link>
+      <CETCompat>false</CETCompat>
+      <TreatLinkerWarningAsErrors>false</TreatLinkerWarningAsErrors>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <Target Name="Viogpu7CheckWdk" BeforeTargets="PrepareForBuild">
+    <Error Condition="$([System.Version]::Parse('$(TargetPlatformVersion)').CompareTo($([System.Version]::Parse('10.0.22000.0')))) &gt;= 0"
+           Text="viogpu7 targets Windows 7, which WDK $(TargetPlatformVersion) cannot build for. Use the EWDK or WDK for Windows 10 version 2004 (10.0.19041) with Visual Studio 2019, or set VIOGPU7_WDK_VERSION to an installed kit no newer than 10.0.19041.0." />
+  </Target>
+</Project>

@@ -2,8 +2,8 @@
 
 Windows guest drivers for the VirtIO GPU (`PCI\VEN_1AF4&DEV_1050`), derived
 from [virtio-win/kvm-guest-drivers-windows](https://github.com/virtio-win/kvm-guest-drivers-windows).
-The repository has two kernel-mode drivers for the same device. Install one
-or the other:
+The repository has four kernel-mode drivers for the same device. Install
+one of them:
 
 - **`viogpudo`** is a WDDM *display-only* driver. It handles modesetting and
   scanout, with no 3D acceleration. It builds with nothing but Visual Studio
@@ -13,18 +13,29 @@ or the other:
   virtio) as the Direct3D UMD, and the Venus Vulkan ICD (`virtio_icd.json` →
   `vulkan_virtio.dll`) as the Vulkan driver. Both user-mode pieces are built
   from a Mesa fork and packaged with the kernel driver.
+- **`viogpu7`** is the **Windows 7** driver: WDDM 1.1, with a software
+  Direct3D 9 user-mode driver (`viogpu7um.dll`) that is enough for **Aero**
+  (glass, Flip 3D, live thumbnails, Peek, Snap). See [Windows 7](#windows-7).
+- **`viogpuxp`** is the fallback **Windows 7** driver: an XPDM (VideoPort)
+  miniport plus a GDI display driver, with modesetting and scanout only and
+  the Basic theme.
 
-Both packages also ship `vgpusrv.exe` (`viogpusc`) and `viogpuap.exe`
+Windows 7 can load neither `viogpudo` nor `viogpu3d`.
+
+The two WDDM packages also ship `vgpusrv.exe` (`viogpusc`) and `viogpuap.exe`
 (`viogpuap`). These are a user-mode service and agent that apply resolution
 changes inside the interactive session.
 
 | Path | Contents |
 | --- | --- |
-| `viogpudo\`, `viogpu3d\` | the two kernel-mode drivers |
+| `viogpudo\`, `viogpu3d\` | the two WDDM kernel-mode drivers (Windows 10/11) |
+| `viogpu7\` | the WDDM 1.1 driver for Windows 7, with its own solution; `umd\` is the Direct3D 9 user-mode driver |
+| `viogpuxp\` | the XPDM driver for Windows 7, with its own solution |
 | `common\`, `shared\` | code shared by the drivers and the user-mode helpers |
 | `viogpuap\`, `viogpusc\` | resolution agent and service |
 | `VirtIO\` | VirtioLib, the virtio transport library the drivers link |
 | `build\` | MSBuild props/targets, version resources, and the test certificate |
+| `tools\win7\` | the Windows 7 test kit: a clang cross-build and a scripted QEMU VM |
 
 ## Prerequisites
 
@@ -47,10 +58,14 @@ locates the newest Visual Studio installation with `vswhere`, so a plain
 ```
 build.bat [driver...] [arch...] [os...] [Debug|Release] [/Build|/Rebuild|/Clean]
 
-  driver   viogpu3d, viogpudo or all            (default: all)
+  driver   viogpu3d, viogpudo, viogpu7, viogpuxp or all  (default: all)
   arch     x86, x64 or ARM64                    (default: host architecture)
-  os       Win10 or Win11                       (default: Win10 Win11)
+  os       Win10, Win11 or Win7                 (default: Win10 Win11)
 ```
+
+`Win7` builds `viogpu7` and `viogpuxp` and nothing else, and those two build
+only for `Win7` and `x64`, which are the defaults when only they are named.
+They need an older WDK than the rest; see [Windows 7](#windows-7).
 
 For example, `build.bat viogpudo x64 Win11` or
 `build.bat viogpu3d ARM64 Win10 Debug /Rebuild`. Building one driver also
@@ -211,6 +226,195 @@ The kernel driver loads without a reboot. A healthy `viogpu3d` install shows
 the *Red Hat VirtIO GPU 3D controller* device as *Started*, and Direct3D device
 creation succeeds on the `0x1af4` adapter.
 
+## Windows 7
+
+### Which driver
+
+Windows 7 has WDDM 1.1. `viogpudo` is a WDDM 1.2 display-only driver
+(`DxgkInitializeDisplayOnlyDriver`), a model that first shipped in Windows 8,
+and `viogpu3d` is WDDM 2.2 with user-mode drivers that need Direct3D 12-era
+runtimes, so neither loads. WDDM 1.1 has no display-only model: a driver
+must also provide a Direct3D 9 user-mode driver. Hence two Windows 7 drivers:
+
+| | `viogpu7` | `viogpuxp` |
+| --- | --- | --- |
+| Model | WDDM 1.1 | XPDM (VideoPort) |
+| Aero | yes, with `enable-aero.cmd` | no, Basic theme only |
+| Direct3D 9 | yes, rendered in software, 64-bit applications only | no |
+| Resolution | chosen in *Screen Resolution*; no automatic resizing | the same |
+| Cost | the CPU renders the composited desktop | lowest |
+
+Install one. Both match the same device. With both in the driver store,
+Windows picks `viogpu7` (its INF has the better `FeatureScore`, `F8` against
+`F9`, and the newer `DriverVer`); pick the other with *Have Disk...* in
+Device Manager.
+
+### viogpu7
+
+- **`viogpu7.sys`**: a WDDM 1.1 kernel-mode driver. The VirtIO GPU is a 2D
+  device, so the "GPU" is a worker in the driver that runs submitted work on
+  the CPU: it keeps surfaces in guest RAM (a contiguous segment of up to
+  128 MB, plus a 256 MB aperture over system memory) and copies finished
+  frames to the host with `TRANSFER_TO_HOST_2D` and `RESOURCE_FLUSH`.
+- **`viogpu7um.dll`**: a Direct3D 9 user-mode driver that renders in
+  software: vertex and pixel shaders up to model 3.0, rasterization,
+  texturing, depth/stencil and blending, all on the CPU. It is written for
+  the Desktop Window Manager, which runs Direct3D 10.1 at feature level 9_3
+  on top of Direct3D 9.
+
+Aero works: glass with blur, window shadows and animations, Flip 3D
+(Win+Tab), Alt+Tab and taskbar live thumbnails, Aero Peek and Aero Snap. In
+an emulated x86_64 VM the desktop composes at about 8 frames per second.
+Give the VM at least 2 GB of RAM.
+
+What it does not do:
+
+- **No Direct3D 10/11 hardware levels.** Direct3D 10.1 works at feature
+  levels 9_x only.
+- **One display.**
+- **No automatic resizing**, as for `viogpuxp` (below).
+
+Design notes, the Windows 7 requirements the driver has to meet (several are
+undocumented), and debugging: [viogpu7/README.md](viogpu7/README.md).
+
+### viogpuxp
+
+- **`viogpuxp.sys`**: a VideoPort miniport. It drives the virtio GPU in 2D
+  mode through the shared VirtioLib: one `B8G8R8X8` scanout resource backed
+  by a framebuffer in guest RAM.
+- **`viogpuxpdd.dll`**: a GDI display driver. The primary surface is a GDI
+  bitmap over that framebuffer, so GDI does all the drawing. The driver hooks
+  each drawing call only to record the bounding box it touched, in memory
+  shared with the miniport.
+
+A 16 ms timer in the miniport takes that box and sends
+`TRANSFER_TO_HOST_2D` + `RESOURCE_FLUSH` for it, so the display driver never
+makes a round trip to the host per drawing call. The device runs without
+queue interrupts; the miniport reaps completions by polling.
+
+What this driver does not do:
+
+- **No 3D, no Aero.** Windows 7 turns off Aero for any XPDM driver, so the
+  desktop uses the Basic theme.
+- **No automatic resizing.** The modes are the host's preferred size at boot
+  plus the standard sizes that fit the framebuffer (by default up to
+  2560×1600, or larger when the host asks for it). Resizing the UTM window
+  does not change the guest resolution; pick a size in *Screen Resolution*.
+  The `vgpusrv`/`viogpuap` helpers use Windows 8+ APIs and are not shipped.
+- **No hardware cursor.** GDI draws the pointer.
+- **x64 only.** The source has nothing x64-specific, but only x64 is built
+  and packaged.
+
+### Building
+
+Windows 7 targets need a WDK no newer than **10.0.19041** (Windows 10,
+version 2004). The 10.0.22000 and later kits cannot target Windows 7, and the
+projects stop with an error if they are given one. Use either:
+
+- the **EWDK for Windows 10, version 2004**: run `build.bat` from its
+  `LaunchBuildEnv.cmd` prompt, or
+- **Visual Studio 2019** with the **WDK for Windows 10, version 2004**
+  installed. `build.bat` finds VS2019 with `vswhere` for the Win7 build even
+  when a newer Visual Studio is also installed.
+
+```
+build.bat viogpu7
+build.bat viogpuxp
+```
+
+These are the same as `build.bat viogpu7 Win7 x64` and so on; `build.bat all
+Win7` builds both. Each driver has its own solution (`viogpu7\viogpu7.sln`,
+`viogpuxp\viogpuxp.sln`) and both packages go to `Install\Win7\amd64\`, a Debug
+build to `Install_Debug\Win7\amd64\`:
+
+- `viogpu7`: `viogpu7.sys`, `viogpu7um.dll`, `viogpu7.inf`, `viogpu7.cat`
+  and `enable-aero.cmd`;
+- `viogpuxp`: `viogpuxp.sys`, `viogpuxpdd.dll`, `viogpuxp.inf` and
+  `viogpuxp.cat`.
+
+The catalogs are made with `Inf2Cat /os:7_X64`. To use one particular
+installed kit, set `VIOGPU7_WDK_VERSION` or `VIOGPUXP_WDK_VERSION`, for
+example to `10.0.19041.0`.
+
+`tools\win7\build-clang.sh` builds the same packages with clang on macOS or
+Linux for testing; see [tools/win7/README.md](tools/win7/README.md).
+
+### Signing
+
+Windows 7 checks kernel-mode signatures with SHA-1 unless the SHA-2 updates
+(KB3033929, KB4474419) are installed. Sign with a SHA-1 file digest so the
+package loads on an unpatched Windows 7:
+
+```
+signtool sign /fd SHA1 /f build\VirtIOTestCert.pfx Install\Win7\amd64\viogpu7.sys
+signtool sign /fd SHA1 /f build\VirtIOTestCert.pfx Install\Win7\amd64\viogpu7um.dll
+signtool sign /fd SHA1 /f build\VirtIOTestCert.pfx Install\Win7\amd64\viogpu7.cat
+```
+
+For `viogpuxp`, sign `viogpuxp.sys`, `viogpuxpdd.dll` and `viogpuxp.cat` the
+same way.
+
+### Installing
+
+1. Give the VM a **virtio-gpu** display device: `virtio-vga` or
+   `virtio-gpu-pci` (in QEMU, `-vga none -device virtio-vga`). Windows 7 has
+   no ARM64 version, so on Apple silicon the VM is an emulated x86_64
+   machine, in UTM or QEMU.
+2. In the guest, enable test signing (`bcdedit /set testsigning on`) and
+   reboot. Add `VirtIOTestCert.cer` to the machine `Root` and
+   `TrustedPublisher` stores. On a fresh Windows 7 the `TrustedPublisher`
+   store may not exist yet, so pass `-f`:
+
+   ```
+   certutil -f -addstore Root VirtIOTestCert.cer
+   certutil -f -addstore TrustedPublisher VirtIOTestCert.cer
+   ```
+
+3. Install the package. The Windows 7 `pnputil` syntax is:
+
+   ```
+   pnputil -i -a viogpu7.inf
+   ```
+
+   This needs the signed catalog from [Signing](#signing-1). Without a
+   catalog that Windows trusts, the package ranks as unsigned
+   (`0x80f9…`) and Windows keeps the inbox *Standard VGA Graphics Adapter*
+   (`0x00fe…`), and `pnputil` reports *No more data is available*. In that
+   case install from Device Manager: update the *Standard VGA Graphics
+   Adapter*, choose *Browse my computer*, *Let me pick*, *Have Disk...*, and
+   pick the INF.
+4. Reboot. The adapter shows as *Red Hat VirtIO GPU (Windows 7 WDDM)* (or
+   *(Windows 7 XPDM)* for `viogpuxp`), and *Screen Resolution* lists the
+   modes.
+
+If the display stays black, boot with F8 into *Enable low-resolution video*,
+which starts the standard VGA driver instead. To see the drivers' messages in
+DebugView or a kernel debugger, set the `REG_DWORD` value `0xF` under
+`HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Debug Print Filter`:
+named `DEFAULT` for `viogpu7`, `IHVVIDEO` for `viogpuxp`.
+
+### Turning on Aero (viogpu7)
+
+Windows 7 turns Aero on only after the Windows Experience Index rates the
+graphics, and a CPU renderer in a VM does not pass that test. Tell the
+Desktop Window Manager to skip it, as each user who wants Aero:
+
+1. Copy `enable-aero.cmd` from the package to the guest and run it from an
+   elevated command prompt. It sets
+   `HKCU\Software\Microsoft\Windows\DWM\CompositionPolicy` to `2` and
+   restarts the *Desktop Window Manager Session Manager* service.
+   (`enable-aero.cmd /undo` removes the setting.)
+2. In *Control Panel*, *Personalization*, pick an Aero theme, for example
+   *Windows 7*.
+
+After a few minutes Windows may notice the low frame rate and ask *Do you
+want to change the color scheme to improve performance?* Choose *Keep the
+current color scheme, and don't show this message again*; the first choice
+turns Aero off until the next logon.
+
+To check, look for translucent window borders, or press Win+Tab for Flip 3D. If the theme list shows only *Basic and High Contrast
+Themes*, see [Troubleshooting](#troubleshooting).
+
 ## Troubleshooting
 
 - **The `viogpu3d` build warns that `VIOGPU_UMD_DIR` is not set and produces no
@@ -230,3 +434,17 @@ creation succeeds on the `0x1af4` adapter.
   `VIOGPU_UMD_DIR`.
 - **`pnputil` reports that the certificate chain is not trusted**: the test
   certificate must be in both the `Root` and `TrustedPublisher` machine stores.
+- **Windows 7 with `viogpu7`: no Aero themes, or "the color scheme has been
+  changed to Windows 7 Basic"**: `CompositionPolicy` is not set for this user
+  (run `enable-aero.cmd`). Also check that
+  `HKLM\SYSTEM\CurrentControlSet\Control\Video\{...}\0000\HardwareInformation.MemorySize`
+  is 256 MB (`0x10000000`): the driver writes it when DWM's device is created,
+  and DWM will not compose below 30 MB. The *Desktop Window Manager* entries
+  in the Application event log say why it turned composition off.
+- **Windows 7 with `viogpu7`: a 32-bit application cannot create a
+  Direct3D 9 device**: expected; only the 64-bit user-mode driver exists.
+- **Windows 7 with `viogpu7`: the display stays black after the reboot**:
+  boot with F8 into *Enable low-resolution video*, then roll back the driver
+  or install `viogpuxp`. Kernel driver messages go to the kernel debugger; set
+  `DebugLevel` (`REG_DWORD`, 1–5) under
+  `HKLM\SYSTEM\CurrentControlSet\Services\viogpu7\Parameters` for more.

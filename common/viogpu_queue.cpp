@@ -29,7 +29,7 @@
 
 #include "viogpu_queue.h"
 #include "baseobj.h"
-#if !DBG
+#if !DBG && !defined(VIOGPU_NO_WPP)
 #include "viogpu_queue.tmh"
 #endif
 

@@ -1,0 +1,88 @@
+;/*++
+;
+; viogpuxp.inf
+;
+; VirtIO GPU XPDM (VideoPort) display driver for Windows 7.
+;
+; Windows 7 has no WDDM display-only model, so this package is a VideoPort
+; miniport (viogpuxp.sys) and a GDI display driver (viogpuxpdd.dll). It
+; provides 2D modesetting and scanout only: no 3D, and Aero is unavailable,
+; as with any XPDM driver.
+;
+; The decoration NTamd64.6.1 limits it to Windows 7 / Server 2008 R2 and
+; later; Windows 8 and later cannot load XPDM drivers, so use viogpudo or
+; viogpu3d there.
+;
+;--*/
+
+[Version]
+Signature   = "$Windows NT$"
+Class       = Display
+ClassGUID   = {4d36e968-e325-11ce-bfc1-08002be10318}
+Provider    = %VENDOR%
+DriverVer   = 11/29/2026, 61.1.0.0
+CatalogFile = viogpuxp.cat
+
+[DestinationDirs]
+DefaultDestDir    = 11
+ViogpuXp.Miniport = 12   ; %SystemRoot%\System32\drivers
+ViogpuXp.Display  = 11   ; %SystemRoot%\System32
+
+[SourceDisksNames]
+1 = %DiskId%,,,""
+
+[SourceDisksFiles]
+viogpuxp.sys   = 1
+viogpuxpdd.dll = 1
+
+[Manufacturer]
+%VENDOR% = ViogpuXp, NTamd64.6.1
+
+[ViogpuXp.NTamd64.6.1]
+%ViogpuXp.DeviceDesc% = ViogpuXp_Inst, PCI\VEN_1AF4&DEV_1050&SUBSYS_11001AF4&REV_01
+%ViogpuXp.DeviceDesc% = ViogpuXp_Inst, PCI\VEN_1AF4&DEV_1050
+
+[ViogpuXp_Inst]
+FeatureScore = F9
+CopyFiles    = ViogpuXp.Miniport, ViogpuXp.Display
+
+[ViogpuXp_Inst.SoftwareSettings]
+AddReg = ViogpuXp_SoftwareDeviceSettings
+
+[ViogpuXp_Inst.Services]
+AddService = viogpuxp, 0x00000002, ViogpuXp_Service_Inst, ViogpuXp_EventLog_Inst
+
+[ViogpuXp.Miniport]
+viogpuxp.sys
+
+[ViogpuXp.Display]
+viogpuxpdd.dll
+
+[ViogpuXp_Service_Inst]
+ServiceType    = 1                  ; SERVICE_KERNEL_DRIVER
+StartType      = 3                  ; SERVICE_DEMAND_START
+ErrorControl   = 0                  ; SERVICE_ERROR_IGNORE
+LoadOrderGroup = Video
+ServiceBinary  = %12%\viogpuxp.sys
+
+[ViogpuXp_EventLog_Inst]
+AddReg = ViogpuXp_EventLog_AddReg
+
+[ViogpuXp_EventLog_AddReg]
+HKR,,EventMessageFile,0x00020000,"%SystemRoot%\System32\IoLogMsg.dll;%SystemRoot%\System32\drivers\viogpuxp.sys"
+HKR,,TypesSupported,0x00010001,7
+
+[ViogpuXp_SoftwareDeviceSettings]
+HKR,, InstalledDisplayDrivers,     %REG_MULTI_SZ%, viogpuxpdd
+HKR,, VgaCompatible,               %REG_DWORD%,    0
+HKR,, DefaultSettings.BitsPerPel,  %REG_DWORD%,    32
+HKR,, DefaultSettings.XResolution, %REG_DWORD%,    1024
+HKR,, DefaultSettings.YResolution, %REG_DWORD%,    768
+
+[Strings]
+VENDOR              = "Red Hat, Inc."
+DiskId              = "VirtIO GPU XPDM Installation Disk"
+ViogpuXp.DeviceDesc = "Red Hat VirtIO GPU (Windows 7 XPDM)"
+
+REG_MULTI_SZ = 0x00010000
+REG_DWORD    = 0x00010001

@@ -1,0 +1,5 @@
+; Exports of viogpu7um32.dll: the undecorated name the Direct3D runtime
+; looks up (a 32-bit __stdcall export is otherwise _OpenAdapter@4).
+LIBRARY viogpu7um32
+EXPORTS
+    OpenAdapter

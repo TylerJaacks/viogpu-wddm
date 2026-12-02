@@ -1,0 +1,36 @@
+#include <windows.h>
+#include "../viogpu7_version.h"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION    VIOGPU7_VER_MAJOR, VIOGPU7_VER_MINOR, VIOGPU7_VER_BUILD, VIOGPU7_VER_REV
+PRODUCTVERSION VIOGPU7_VER_MAJOR, VIOGPU7_VER_MINOR, VIOGPU7_VER_BUILD, VIOGPU7_VER_REV
+FILEFLAGSMASK  VS_FFI_FILEFLAGSMASK
+FILEFLAGS      0
+FILEOS         VOS_NT_WINDOWS32
+FILETYPE       VFT_DLL
+FILESUBTYPE    0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName",      "Red Hat, Inc."
+            VALUE "FileDescription",  "VirtIO GPU Direct3D 9 user-mode driver for Windows 7"
+            VALUE "FileVersion",      VIOGPU7_VER_STR
+#ifdef V7_UMD32
+            VALUE "InternalName",     "viogpu7um32.dll"
+            VALUE "OriginalFilename", "viogpu7um32.dll"
+#else
+            VALUE "InternalName",     "viogpu7um.dll"
+            VALUE "OriginalFilename", "viogpu7um.dll"
+#endif
+            VALUE "LegalCopyright",   "Copyright (C) 2026 Red Hat, Inc."
+            VALUE "ProductName",      "VirtIO GPU WDDM driver for Windows 7"
+            VALUE "ProductVersion",   VIOGPU7_VER_STR
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 0x04B0
+    END
+END
